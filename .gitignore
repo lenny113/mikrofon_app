@@ -1,0 +1,9 @@
+# Generert av XcodeGen (kjør `xcodegen generate`)
+*.xcodeproj
+Config/Info.plist
+build/
+Payload/
+*.ipa
+.DS_Store
+xcuserdata/
+DerivedData/

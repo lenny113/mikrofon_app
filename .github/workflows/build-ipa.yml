@@ -1,0 +1,54 @@
+name: Bygg iPhone-app (.ipa)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer XcodeGen
+        run: brew install xcodegen
+
+      - name: Lag Xcode-prosjekt
+        run: xcodegen generate
+
+      - name: Vis Xcode-versjon
+        run: xcodebuild -version
+
+      - name: Bygg (usignert)
+        run: |
+          xcodebuild archive \
+            -project Snorkelytter.xcodeproj \
+            -scheme Snorkelytter \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Snorkelytter.xcarchive \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Pakk som .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Snorkelytter.xcarchive/Products/Applications/Snorkelytter.app Payload/
+          zip -qry Snorkelytter.ipa Payload
+          ls -lh Snorkelytter.ipa
+
+      - name: Last opp .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snorkelytter-ipa
+          path: Snorkelytter.ipa
+          retention-days: 30
