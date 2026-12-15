@@ -1,9 +1,17 @@
 import SwiftUI
+import SwiftData
 
 struct TonightView: View {
     @Environment(SleepController.self) private var sleep
     @Environment(ClipPlayer.self) private var player
+    @Query(sort: \SleepSession.startedAt, order: .reverse) private var sessions: [SleepSession]
     @State private var errorMessage: String?
+
+    /// Latest finished night that still has clips to review.
+    private var nightToReview: SleepSession? {
+        guard !sleep.isListening else { return nil }
+        return sessions.first { $0.endedAt != nil && $0.unreviewedCount > 0 }
+    }
 
     var body: some View {
         NavigationStack {
@@ -26,6 +34,18 @@ struct TonightView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(sleep.isListening ? "Stopp lytting" : "Start søvn")
+
+                    if let night = nightToReview {
+                        NavigationLink {
+                            MorningReviewView(session: night)
+                        } label: {
+                            Label("Hør snorkingen (\(night.unreviewedCount) klipp)", systemImage: "play.circle.fill")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                    }
 
                     if sleep.isListening {
                         listeningInfo
