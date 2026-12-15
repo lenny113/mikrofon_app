@@ -26,10 +26,14 @@ final class SleepSession {
         events.filter { $0.label == .unreviewed }.count
     }
 
-    /// Sekunder med snorking som du har bekreftet (eller som ikke er vurdert ennå).
+    /// Seconds of the user's own snoring: confirmed or not yet reviewed.
     var likelySnoreSeconds: TimeInterval {
+        seconds(of: SoundCategory.snoring.id)
+    }
+
+    func seconds(of sound: String) -> TimeInterval {
         events
-            .filter { $0.label == .snoring || $0.label == .unreviewed }
+            .filter { $0.actualSound == sound }
             .reduce(0) { $0 + $1.duration }
     }
 }

@@ -26,15 +26,15 @@ struct NightDetailView: View {
                     NavigationLink {
                         MorningReviewView(session: session)
                     } label: {
-                        Label("Hør snorkingen (\(session.unreviewedCount) klipp)", systemImage: "play.circle.fill")
+                        Label("Hør klippene (\(session.unreviewedCount) klipp)", systemImage: "play.circle.fill")
                             .font(.headline)
                     }
                 }
             }
 
-            Section(SoundCategory.snoring.question) {
+            Section("Klipp") {
                 if session.events.isEmpty {
-                    Text("Ingen snorking oppdaget denne natten.")
+                    Text("Ingen lyder oppdaget denne natten.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(session.sortedEvents) { event in
@@ -68,8 +68,13 @@ struct EventReviewRow: View {
                 .accessibilityLabel(isPlaying ? "Stopp avspilling" : "Spill av klipp")
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(event.startedAt, style: .time)
-                        .font(.headline)
+                    HStack(spacing: 6) {
+                        Text(event.startedAt, style: .time)
+                        Label(event.category.name, systemImage: event.category.symbol)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.headline)
                     Text("\(Int(event.duration.rounded())) sek · \(Int((event.peakConfidence * 100).rounded())) % sikker")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -82,6 +87,9 @@ struct EventReviewRow: View {
                 }
             }
 
+            Text(event.category.question)
+                .font(.subheadline)
+
             HStack {
                 ForEach(ReviewLabel.choices) { choice in
                     Button(choice.title) {
@@ -93,6 +101,19 @@ struct EventReviewRow: View {
                 }
             }
             .controlSize(.small)
+
+            if event.label == .notSnoring {
+                Picker("Hva var det?", selection: Binding(
+                    get: { event.correctedSound },
+                    set: { event.correctedSound = $0 }
+                )) {
+                    Text("Vet ikke").tag(String?.none)
+                    ForEach(SoundCategory.all.filter { $0.id != event.detectedSound }) { category in
+                        Label(category.name, systemImage: category.symbol).tag(Optional(category.id))
+                    }
+                }
+                .font(.subheadline)
+            }
 
             if !event.hasAudio {
                 Text("Lyden er slettet (svart «Nei»). Svaret er tatt vare på.")

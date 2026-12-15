@@ -24,4 +24,9 @@ final class ClipCleanupPolicyTests: XCTestCase {
         XCTAssertFalse(ClipCleanupPolicy.shouldDeleteAudio(label: .notSnoring, reviewedAt: dayAgo, audioAlreadyDeleted: true, now: now))
         XCTAssertFalse(ClipCleanupPolicy.shouldDeleteAudio(label: .notSnoring, reviewedAt: nil, audioAlreadyDeleted: false, now: now))
     }
+
+    func testKeepsRejectedClipThatWasCorrectedToAnotherSound() {
+        XCTAssertFalse(ClipCleanupPolicy.shouldDeleteAudio(label: .notSnoring, correctedSound: "talking", reviewedAt: dayAgo, audioAlreadyDeleted: false, now: now))
+        XCTAssertTrue(ClipCleanupPolicy.shouldDeleteAudio(label: .notSnoring, correctedSound: "noise", reviewedAt: dayAgo, audioAlreadyDeleted: false, now: now))
+    }
 }

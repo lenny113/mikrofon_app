@@ -45,7 +45,7 @@ struct TonightView: View {
                         Button {
                             reviewSession = night
                         } label: {
-                            Label("Hør snorkingen (\(night.unreviewedCount) klipp)", systemImage: "play.circle.fill")
+                            Label("Hør klippene (\(night.unreviewedCount) klipp)", systemImage: "play.circle.fill")
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
                         }
@@ -94,7 +94,7 @@ struct TonightView: View {
             Text("Trykk når du legger deg.")
                 .foregroundStyle(.secondary)
         case .listening:
-            Label(sleep.isRecordingClip ? "Tar opp snorking …" : "Lytter …",
+            Label(sleep.isRecordingClip ? "Tar opp lyd …" : "Lytter …",
                   systemImage: sleep.isRecordingClip ? "waveform.circle.fill" : "ear")
                 .foregroundStyle(sleep.isRecordingClip ? .red : .green)
                 .font(.headline)
@@ -142,7 +142,7 @@ struct TonightView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Legg telefonen på nattbordet, med mikrofonen (bunnen) mot deg.", systemImage: "iphone")
             Label("Sett den gjerne på lading. Lytting hele natten bruker litt strøm.", systemImage: "battery.100.bolt")
-            Label("Bare korte klipp rundt snorking lagres, og alt blir på telefonen.", systemImage: "lock.fill")
+            Label("Bare korte klipp rundt lydene lagres, og alt blir på telefonen.", systemImage: "lock.fill")
         }
         .font(.footnote)
         .foregroundStyle(.secondary)

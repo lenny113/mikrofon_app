@@ -30,7 +30,7 @@ final class SnoreSegmenterTests: XCTestCase {
         XCTAssertEqual(segmenter.process(time: 2, confidence: 0.9), .none)
         // Quiet, but not yet longer than the 8 second tail after the last snore (t=2).
         XCTAssertEqual(segmenter.process(time: 10, confidence: 0.1), .none)
-        XCTAssertEqual(segmenter.process(time: 10.5, confidence: 0.1), .stopClip(peakConfidence: 0.9))
+        XCTAssertEqual(segmenter.process(time: 10.5, confidence: 0.1), .stopClip(peakConfidence: 0.9, sound: "snoring"))
         XCTAssertFalse(segmenter.isActive)
     }
 
@@ -47,7 +47,7 @@ final class SnoreSegmenterTests: XCTestCase {
         var segmenter = SnoreSegmenter(config: config)
         XCTAssertEqual(segmenter.process(time: 0, confidence: 0.6), .startClip)
         XCTAssertEqual(segmenter.process(time: 60, confidence: 0.6), .none)
-        XCTAssertEqual(segmenter.process(time: 61, confidence: 0.6), .stopClip(peakConfidence: 0.6))
+        XCTAssertEqual(segmenter.process(time: 61, confidence: 0.6), .stopClip(peakConfidence: 0.6, sound: "snoring"))
         // The next snore starts a new clip.
         XCTAssertEqual(segmenter.process(time: 62, confidence: 0.6), .startClip)
     }
@@ -56,7 +56,17 @@ final class SnoreSegmenterTests: XCTestCase {
         var segmenter = SnoreSegmenter(config: config)
         XCTAssertEqual(segmenter.flush(), .none)
         XCTAssertEqual(segmenter.process(time: 0, confidence: 0.8), .startClip)
-        XCTAssertEqual(segmenter.flush(), .stopClip(peakConfidence: 0.8))
+        XCTAssertEqual(segmenter.flush(), .stopClip(peakConfidence: 0.8, sound: "snoring"))
         XCTAssertEqual(segmenter.flush(), .none)
+    }
+
+    func testClipReportsTheSoundWithHighestConfidence() {
+        var segmenter = SnoreSegmenter(config: config)
+        XCTAssertEqual(segmenter.process(time: 0, confidence: 0.6, sound: "talking"), .startClip)
+        XCTAssertEqual(segmenter.process(time: 1, confidence: 0.9, sound: "snoring"), .none)
+        XCTAssertEqual(segmenter.process(time: 2, confidence: 0.7, sound: "cough"), .none)
+        // A quiet window with another best guess does not change the clip's sound.
+        XCTAssertEqual(segmenter.process(time: 5, confidence: 0.1, sound: "talking"), .none)
+        XCTAssertEqual(segmenter.flush(), .stopClip(peakConfidence: 0.9, sound: "snoring"))
     }
 }

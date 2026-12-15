@@ -26,7 +26,7 @@ App som tar opp lyd om natten og registrerer/analyserer snorking.
 - Xcode-prosjektet genereres fra `project.yml` med XcodeGen (`xcodegen generate`). `.xcodeproj` sjekkes ikke inn – endre `project.yml` i stedet.
 - **Eieren har ingen Mac.** Appen bygges bare i GitHub Actions (`.github/workflows/build-ipa.yml`, macOS-runner), som lager en usignert `.ipa` som installeres med Sideloadly (se README).
 - **En PR er ikke ferdig før «Bygg iPhone-app (.ipa)» er grønn.** Claude i GitHub Actions kjører på Linux og kan ikke bygge selv – les resultatet av build-jobben og fiks feil derfra.
-- Struktur: `App/`, `Audio/` (opptak og lytting), `Detection/` (gjenkjenning bak `SnoreClassifier`-protokollen – ny modell = ny implementasjon av protokollen), `Intents/` (Snarveier), `Models/`, `Views/`. Ny feature = ny fil/mappe der den hører hjemme.
+- Struktur: `App/`, `Audio/` (opptak og lytting), `Detection/` (gjenkjenning bak `SoundClassifier`-protokollen – ny modell = ny implementasjon av protokollen), `Intents/` (Snarveier), `Models/`, `Views/`. Ny feature = ny fil/mappe der den hører hjemme.
 - Tester: testmålet `SnorkelytterTests` (XCTest) kjøres på iPhone-simulator i build-jobben. Ren logikk (f.eks. `SnoreSegmenter`, `NightStats`, `ClipCleanupPolicy`, `LabelExport`) holdes fri for SwiftUI/SwiftData slik at den kan testes.
 - Brukerteksten i appen er på norsk (bokmål).
 

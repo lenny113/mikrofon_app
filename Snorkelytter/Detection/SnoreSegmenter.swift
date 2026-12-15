@@ -17,7 +17,8 @@ struct SnoreSegmenter {
     enum Action: Equatable {
         case none
         case startClip
-        case stopClip(peakConfidence: Double)
+        /// `sound` is the category with the highest confidence during the clip.
+        case stopClip(peakConfidence: Double, sound: String)
     }
 
     let config: Config
@@ -25,12 +26,13 @@ struct SnoreSegmenter {
     private var startTime = 0.0
     private var lastHit = 0.0
     private var peak = 0.0
+    private var peakSound = ""
 
     init(config: Config) {
         self.config = config
     }
 
-    mutating func process(time: Double, confidence: Double) -> Action {
+    mutating func process(time: Double, confidence: Double, sound: String = SoundCategory.snoring.id) -> Action {
         let hit = confidence >= config.threshold
 
         guard isActive else {
@@ -39,17 +41,21 @@ struct SnoreSegmenter {
             startTime = time
             lastHit = time
             peak = confidence
+            peakSound = sound
             return .startClip
         }
 
         if hit {
             lastHit = time
-            peak = max(peak, confidence)
+            if confidence > peak {
+                peak = confidence
+                peakSound = sound
+            }
         }
 
         if time - lastHit > config.tailSeconds || time - startTime > config.maxClipSeconds {
             isActive = false
-            return .stopClip(peakConfidence: peak)
+            return .stopClip(peakConfidence: peak, sound: peakSound)
         }
         return .none
     }
@@ -58,6 +64,6 @@ struct SnoreSegmenter {
     mutating func flush() -> Action {
         guard isActive else { return .none }
         isActive = false
-        return .stopClip(peakConfidence: peak)
+        return .stopClip(peakConfidence: peak, sound: peakSound)
     }
 }

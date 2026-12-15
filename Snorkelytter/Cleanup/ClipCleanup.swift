@@ -22,6 +22,7 @@ enum ClipCleanup {
         var changed = false
         for event in events where ClipCleanupPolicy.shouldDeleteAudio(
             label: event.label,
+            correctedSound: event.correctedSound,
             reviewedAt: event.reviewedAt,
             audioAlreadyDeleted: !event.hasAudio,
             now: now

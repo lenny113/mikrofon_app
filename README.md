@@ -92,7 +92,7 @@ Har du en Mac en dag: `brew install xcodegen && xcodegen generate && open Snorke
 Snorkelytter/
   App/         Oppstart
   Audio/       Mikrofon, klipp-opptak, avspilling, SleepController (styrer en natt)
-  Detection/   Gjenkjenning: SnoreClassifier (protokoll), Apples klassifisering, SnoreSegmenter (når klipp starter/stopper)
+  Detection/   Gjenkjenning: SoundClassifier (protokoll), Apples klassifisering, SnoreSegmenter (når klipp starter/stopper)
   Models/      SwiftData-modeller: SleepSession (en natt), SnoreEvent (et klipp + ditt svar)
   Intents/     Snarveiene «Start søvn» / «Stopp søvn»
   Views/       Skjermene
@@ -100,13 +100,9 @@ Snorkelytter/
 
 Ideer som passer rett inn i denne strukturen:
 
-- **Egen modell**: under Innstillinger → «Eksporter merkede klipp» får du en zip med lyden og
-  `labels.csv`/`labels.json` (kolonnen `training_label` er klassen, f.eks. `snoring`, `not_snoring`,
-  `snoring_other_person`). Den kan brukes til å trene en lydmodell (Create ML på Mac, eller i Python
-  med coremltools uten Mac), som så kobles inn som en ny `SnoreClassifier`. Nye lydtyper legges til i
-  `SoundCategory`.
-- **Statistikk og grafer** over flere netter (Swift Charts), bygget på `SleepSession` og `SnoreEvent`.
-- **Apple Health**: skriv søvnøkter til Helse.
-- **Andre lyder** (prating i søvne, hosting): Apples klassifisering kjenner over 300 lyder.
+- **Egen modell**: se [docs/trening.md](docs/trening.md) for planen fra merkede klipp til egen
+  lydmodell, og hvordan klippene kommer over til PC-en.
+- **Apple Helse / Garmin**: les søvnfaser og puls (Garmin deler med Helse) og sammenlign med snorkingen.
+- **Flere lydtyper**: legges til i `SoundCategory`. Apples klassifisering kjenner over 300 lyder.
 
 GitHub Actions-filen ligger i `.github/workflows/build-ipa.yml`.

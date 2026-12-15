@@ -28,8 +28,7 @@ enum ExportBuilder {
         let stamp = Date.now.formatted(.iso8601.year().month().day())
         let folder = fm.temporaryDirectory.appending(path: "Snorkelytter-eksport-\(stamp)", directoryHint: .isDirectory)
         try? fm.removeItem(at: folder)
-        let audioFolder = folder.appending(path: "audio", directoryHint: .isDirectory)
-        try fm.createDirectory(at: audioFolder, withIntermediateDirectories: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
 
         var clips: [LabeledClip] = []
         for event in events {
@@ -37,11 +36,14 @@ enum ExportBuilder {
                 fileName: event.fileName,
                 detectedSound: event.detectedSound,
                 label: event.label,
+                correctedSound: event.correctedSound,
                 startedAt: event.startedAt,
                 duration: event.duration,
                 confidence: event.peakConfidence
             ) else { continue }
-            try fm.copyItem(at: event.fileURL, to: audioFolder.appending(path: event.fileName))
+            let destination = folder.appending(path: clip.file)
+            try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: event.fileURL, to: destination)
             clips.append(clip)
         }
 
@@ -49,7 +51,19 @@ enum ExportBuilder {
         try LabelExport.json(clips).write(to: folder.appending(path: "labels.json"))
 
         defer { try? fm.removeItem(at: folder) }
-        return try zip(folder)
+        let zipURL = try zip(folder)
+        try? saveToDocuments(zipURL)
+        return zipURL
+    }
+
+    /// Also keeps a copy in the app's Documents folder, which is visible in the
+    /// Files app ("På min iPhone" → Snorkelytter) and, over a cable, in
+    /// Apple Devices / iTunes on Windows (Filer / Fildeling).
+    private static func saveToDocuments(_ zipURL: URL) throws {
+        let fm = FileManager.default
+        let destination = URL.documentsDirectory.appending(path: zipURL.lastPathComponent)
+        try? fm.removeItem(at: destination)
+        try fm.copyItem(at: zipURL, to: destination)
     }
 
     /// Zips a folder with the system's built-in zipping (no extra libraries).

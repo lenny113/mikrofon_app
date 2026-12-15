@@ -7,11 +7,14 @@ enum ClipCleanupPolicy {
 
     static func shouldDeleteAudio(
         label: ReviewLabel,
+        correctedSound: String? = nil,
         reviewedAt: Date?,
         audioAlreadyDeleted: Bool,
         now: Date
     ) -> Bool {
         guard !audioAlreadyDeleted, label == .notSnoring, let reviewedAt else { return false }
+        // "Nei, it was talking" is useful training data for another sound type: keep it.
+        if let correctedSound, correctedSound != SoundCategory.noise.id { return false }
         return now.timeIntervalSince(reviewedAt) >= gracePeriod
     }
 }

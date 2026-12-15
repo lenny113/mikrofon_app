@@ -21,10 +21,11 @@ struct LabeledClip: Equatable, Encodable {
     }
 
     /// `nil` when the clip has no answer yet.
-    init?(fileName: String, detectedSound: String, label: ReviewLabel,
+    init?(fileName: String, detectedSound: String, label: ReviewLabel, correctedSound: String? = nil,
           startedAt: Date, duration: Double, confidence: Double) {
-        guard let trainingLabel = label.trainingLabel(for: detectedSound) else { return nil }
-        self.file = "audio/\(fileName)"
+        guard let trainingLabel = label.trainingLabel(for: detectedSound, corrected: correctedSound) else { return nil }
+        // One folder per class: the layout Create ML and most training tools expect.
+        self.file = "audio/\(trainingLabel)/\(fileName)"
         self.detectedSound = detectedSound
         self.answer = label.rawValue
         self.trainingLabel = trainingLabel

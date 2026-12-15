@@ -1,7 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Et kort lydklipp rundt en snorkeperiode.
+/// A short audio clip around a detected sound (snoring, talking, ...).
+/// The type keeps its original name so existing nights in the database still load.
 @Model
 final class SnoreEvent {
     var startedAt: Date
@@ -11,9 +12,10 @@ final class SnoreEvent {
     /// Filnavn i `ClipStore.directory`.
     var fileName: String
     var labelRaw: String = ReviewLabel.unreviewed.rawValue
-    /// Which sound the detector was listening for (see `SoundCategory`).
-    /// Always "snoring" today; lets us add more sound types later.
+    /// Which sound the detector heard most in the clip (a `SoundCategory` id).
     var detectedSound: String = SoundCategory.snoring.id
+    /// What it really was, when the user answered "Nei" and picked another sound.
+    var correctedSound: String?
     /// When the user last answered. Used to delete "no" clips after a grace period.
     var reviewedAt: Date?
     /// Set when the audio file has been deleted (the answer is kept for statistics).
@@ -31,6 +33,7 @@ final class SnoreEvent {
         get { ReviewLabel(rawValue: labelRaw) ?? .unreviewed }
         set {
             labelRaw = newValue.rawValue
+            if newValue != .notSnoring { correctedSound = nil }
             reviewedAt = newValue == .unreviewed ? nil : .now
         }
     }
@@ -38,6 +41,9 @@ final class SnoreEvent {
     var hasAudio: Bool { audioDeletedAt == nil }
 
     var category: SoundCategory { SoundCategory.named(detectedSound) }
+
+    /// The user's view of what this sound was (see `ReviewLabel.actualSound`).
+    var actualSound: String? { label.actualSound(detected: detectedSound, corrected: correctedSound) }
 
     var fileURL: URL { ClipStore.url(for: fileName) }
 }

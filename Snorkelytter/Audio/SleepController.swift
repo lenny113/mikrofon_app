@@ -64,7 +64,7 @@ final class SleepController {
         config.threshold = stored > 0 ? stored : Self.defaultThreshold
 
         do {
-            try engine.start(config: config)
+            try engine.start(config: config, categories: SoundCategory.enabled())
         } catch {
             state = .failed(error.localizedDescription)
             throw error
@@ -105,6 +105,7 @@ final class SleepController {
             peakConfidence: clip.peakConfidence,
             fileName: clip.fileName
         )
+        event.detectedSound = clip.sound
         context.insert(event)
         event.session = session
         try? context.save()

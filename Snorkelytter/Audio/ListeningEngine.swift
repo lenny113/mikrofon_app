@@ -24,6 +24,8 @@ final class ListeningEngine {
         let startedAt: Date
         let duration: TimeInterval
         let peakConfidence: Double
+        /// `SoundCategory` id of the sound heard most in the clip.
+        let sound: String
     }
 
     // Kalles på hovedtråden.
@@ -32,8 +34,9 @@ final class ListeningEngine {
     var onLevel: ((Float) -> Void)?
     var onInterrupted: ((Bool) -> Void)?
 
-    private let makeClassifier: () -> SnoreClassifier
-    private var classifier: SnoreClassifier?
+    private let makeClassifier: ([SoundCategory]) -> SoundClassifier
+    private var classifier: SoundClassifier?
+    private var categories: [SoundCategory] = [.snoring]
     private var engine = AVAudioEngine()
     private let queue = DispatchQueue(label: "Snorkelytter.processing", qos: .utility)
 
@@ -48,15 +51,16 @@ final class ListeningEngine {
     private var isRunning = false
     private var observers: [NSObjectProtocol] = []
 
-    init(makeClassifier: @escaping () -> SnoreClassifier = { SoundAnalysisSnoreClassifier() }) {
+    init(makeClassifier: @escaping ([SoundCategory]) -> SoundClassifier = { AppleSoundClassifier(categories: $0) }) {
         self.makeClassifier = makeClassifier
     }
 
     // MARK: Start / stopp
 
-    func start(config: SnoreSegmenter.Config) throws {
+    func start(config: SnoreSegmenter.Config, categories: [SoundCategory]) throws {
         guard !isRunning else { return }
         self.config = config
+        self.categories = categories
         try configureSession()
         try startPipeline()
         isRunning = true
@@ -85,10 +89,10 @@ final class ListeningEngine {
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw ListeningError.noMicrophone }
 
-        let classifier = makeClassifier()
-        classifier.onResult = { [weak self] time, confidence in
+        let classifier = makeClassifier(categories)
+        classifier.onResult = { [weak self] time, confidence, sound in
             guard let self else { return }
-            self.queue.async { self.handle(time: time, confidence: confidence) }
+            self.queue.async { self.handle(time: time, confidence: confidence, sound: sound) }
         }
         try classifier.start(format: format)
 
@@ -113,7 +117,7 @@ final class ListeningEngine {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         return queue.sync {
-            let clip = self.finishClip(peakConfidence: nil)
+            let clip = self.forceFinishClip()
             self.classifier?.stop()
             self.classifier = nil
             self.recorder = nil
@@ -136,8 +140,8 @@ final class ListeningEngine {
         }
     }
 
-    private func handle(time: Double, confidence: Double) {
-        switch segmenter.process(time: time, confidence: confidence) {
+    private func handle(time: Double, confidence: Double, sound: String) {
+        switch segmenter.process(time: time, confidence: confidence, sound: sound) {
         case .none:
             break
         case .startClip:
@@ -150,26 +154,30 @@ final class ListeningEngine {
                 print("Klarte ikke å starte klipp: \(error)")
                 _ = segmenter.flush()
             }
-        case .stopClip(let peak):
-            if let clip = finishClip(peakConfidence: peak) {
+        case .stopClip(let peak, let sound):
+            if let clip = finishClip(peakConfidence: peak, sound: sound) {
                 DispatchQueue.main.async { [weak self] in self?.onClipFinished?(clip) }
             }
         }
     }
 
-    /// Lukker et pågående klipp. `peakConfidence == nil` betyr at vi tvinger det avsluttet.
-    private func finishClip(peakConfidence: Double?) -> Clip? {
-        var peak = peakConfidence
-        if peak == nil, case .stopClip(let flushed) = segmenter.flush() {
-            peak = flushed
+    /// Closes an ongoing clip early (when listening stops or is interrupted).
+    private func forceFinishClip() -> Clip? {
+        guard case .stopClip(let peak, let sound) = segmenter.flush() else {
+            return finishClip(peakConfidence: 0, sound: categories.first?.id ?? SoundCategory.snoring.id)
         }
+        return finishClip(peakConfidence: peak, sound: sound)
+    }
+
+    private func finishClip(peakConfidence peak: Double, sound: String) -> Clip? {
         guard let finished = recorder?.stopClip(), let startedAt = clipStartedAt else { return nil }
         clipStartedAt = nil
         return Clip(
             fileName: finished.fileName,
             startedAt: startedAt,
             duration: finished.duration,
-            peakConfidence: peak ?? 0
+            peakConfidence: peak,
+            sound: sound
         )
     }
 

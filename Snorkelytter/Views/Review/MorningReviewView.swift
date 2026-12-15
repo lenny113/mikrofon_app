@@ -14,6 +14,8 @@ struct MorningReviewView: View {
     /// change under our feet while answers are saved.
     @State private var queue = ReviewQueue<SnoreEvent>(items: [])
     @State private var didStart = false
+    /// True after "Nei": we ask what the sound really was before moving on.
+    @State private var askingWhatItWas = false
 
     private var current: SnoreEvent? { queue.current }
 
@@ -27,14 +29,14 @@ struct MorningReviewView: View {
             }
         }
         .padding()
-        .navigationTitle("Hør snorkingen")
+        .navigationTitle("Hør klippene")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: undo) {
                     Label("Angre", systemImage: "arrow.uturn.backward")
                 }
-                .disabled(!queue.canUndo)
+                .disabled(!queue.canUndo && !askingWhatItWas)
                 .accessibilityHint("Går tilbake til forrige klipp og fjerner svaret")
             }
         }
@@ -65,7 +67,7 @@ struct MorningReviewView: View {
             }
             .buttonStyle(.bordered)
 
-            Text(event.category.question)
+            Text(askingWhatItWas ? "Hva var det?" : event.category.question)
                 .font(.title2.bold())
                 .padding(.top, 8)
 
@@ -73,11 +75,40 @@ struct MorningReviewView: View {
         }
     }
 
+    @ViewBuilder
     private func answerButtons(for event: SnoreEvent) -> some View {
-        VStack(spacing: 12) {
-            answerButton(.snoring, color: .green, event: event)
-            answerButton(.notSnoring, color: .red, event: event)
-            answerButton(.someoneElse, color: .blue, event: event)
+        if askingWhatItWas {
+            correctionButtons(for: event)
+        } else {
+            VStack(spacing: 12) {
+                answerButton(.snoring, color: .green, event: event)
+                answerButton(.notSnoring, color: .red, event: event)
+                answerButton(.someoneElse, color: .blue, event: event)
+            }
+        }
+    }
+
+    /// Lets the user say which sound it really was. This is what turns the
+    /// answers into training data for more sound types.
+    private func correctionButtons(for event: SnoreEvent) -> some View {
+        let options = SoundCategory.all.filter { $0.id != event.detectedSound }
+        return VStack(spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                ForEach(options) { category in
+                    Button {
+                        correct(event, to: category.id)
+                    } label: {
+                        Label(category.name, systemImage: category.symbol)
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .foregroundStyle(.white)
+                            .background(Color.purple.gradient, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Button("Vet ikke") { correct(event, to: nil) }
+                .buttonStyle(.bordered)
         }
     }
 
@@ -126,11 +157,30 @@ struct MorningReviewView: View {
     private func answer(_ label: ReviewLabel, for event: SnoreEvent) {
         event.label = label
         try? context.save()
+        if label == .notSnoring {
+            askingWhatItWas = true
+            return
+        }
+        queue.advance()
+        playCurrent()
+    }
+
+    private func correct(_ event: SnoreEvent, to sound: String?) {
+        event.correctedSound = sound
+        try? context.save()
+        askingWhatItWas = false
         queue.advance()
         playCurrent()
     }
 
     private func undo() {
+        if askingWhatItWas, let event = current {
+            // Undo the "Nei" on the clip we are still looking at.
+            askingWhatItWas = false
+            event.label = .unreviewed
+            try? context.save()
+            return
+        }
         guard let event = queue.undo() else { return }
         event.label = .unreviewed
         try? context.save()
