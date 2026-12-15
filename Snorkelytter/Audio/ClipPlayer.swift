@@ -19,8 +19,13 @@ final class ClipPlayer {
     func toggle(_ fileName: String) {
         if playingFileName == fileName {
             stop()
-            return
+        } else {
+            play(fileName)
         }
+    }
+
+    /// Starts the clip from the beginning (restarts it if it is already playing).
+    func play(_ fileName: String) {
         stop()
         do {
             let session = AVAudioSession.sharedInstance()

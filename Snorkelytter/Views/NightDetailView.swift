@@ -18,6 +18,17 @@ struct NightDetailView: View {
                 Text("Snorketiden teller klipp du har svart «Ja» på, og klipp du ikke har vurdert ennå.")
             }
 
+            if session.unreviewedCount > 0 {
+                Section {
+                    NavigationLink {
+                        MorningReviewView(session: session)
+                    } label: {
+                        Label("Hør snorkingen (\(session.unreviewedCount) klipp)", systemImage: "play.circle.fill")
+                            .font(.headline)
+                    }
+                }
+            }
+
             Section("Er dette snorking?") {
                 if session.events.isEmpty {
                     Text("Ingen snorking oppdaget denne natten.")
