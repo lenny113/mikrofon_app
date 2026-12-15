@@ -12,13 +12,10 @@ struct MorningReviewView: View {
 
     /// Snapshot taken when the view appears, so the queue does not
     /// change under our feet while answers are saved.
-    @State private var queue: [SnoreEvent] = []
-    @State private var index = 0
+    @State private var queue = ReviewQueue<SnoreEvent>(items: [])
     @State private var didStart = false
 
-    private var current: SnoreEvent? {
-        queue.indices.contains(index) ? queue[index] : nil
-    }
+    private var current: SnoreEvent? { queue.current }
 
     var body: some View {
         VStack(spacing: 20) {
@@ -32,16 +29,25 @@ struct MorningReviewView: View {
         .padding()
         .navigationTitle("Hør snorkingen")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: undo) {
+                    Label("Angre", systemImage: "arrow.uturn.backward")
+                }
+                .disabled(!queue.canUndo)
+                .accessibilityHint("Går tilbake til forrige klipp og fjerner svaret")
+            }
+        }
         .onAppear(perform: start)
         .onDisappear { player.stop() }
     }
 
     private func clipCard(_ event: SnoreEvent) -> some View {
         VStack(spacing: 16) {
-            Text("Klipp \(index + 1) av \(queue.count)")
+            Text("Klipp \(queue.position) av \(queue.items.count)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            ProgressView(value: Double(index), total: Double(max(queue.count, 1)))
+            ProgressView(value: Double(queue.index), total: Double(max(queue.items.count, 1)))
 
             Spacer()
 
@@ -59,7 +65,7 @@ struct MorningReviewView: View {
             }
             .buttonStyle(.bordered)
 
-            Text("Er dette deg som snorker?")
+            Text(event.category.question)
                 .font(.title2.bold())
                 .padding(.top, 8)
 
@@ -94,11 +100,15 @@ struct MorningReviewView: View {
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 64))
                 .foregroundStyle(.green)
-            Text(queue.isEmpty ? "Ingen klipp å vurdere" : "Ferdig!")
+            Text(queue.items.isEmpty ? "Ingen klipp å vurdere" : "Ferdig!")
                 .font(.title.bold())
-            if !queue.isEmpty {
-                Text("Du vurderte \(queue.count) klipp.")
+            if !queue.items.isEmpty {
+                Text("Du vurderte \(queue.items.count) klipp.")
                     .foregroundStyle(.secondary)
+            }
+            if queue.canUndo {
+                Button("Angre siste svar", systemImage: "arrow.uturn.backward", action: undo)
+                    .buttonStyle(.bordered)
             }
             Button("Lukk") { dismiss() }
                 .buttonStyle(.borderedProminent)
@@ -109,14 +119,21 @@ struct MorningReviewView: View {
     private func start() {
         guard !didStart else { return }
         didStart = true
-        queue = session.sortedEvents.filter { $0.label == .unreviewed }
+        queue = ReviewQueue(items: session.sortedEvents.filter { $0.label == .unreviewed && $0.hasAudio })
         playCurrent()
     }
 
     private func answer(_ label: ReviewLabel, for event: SnoreEvent) {
         event.label = label
         try? context.save()
-        index += 1
+        queue.advance()
+        playCurrent()
+    }
+
+    private func undo() {
+        guard let event = queue.undo() else { return }
+        event.label = .unreviewed
+        try? context.save()
         playCurrent()
     }
 

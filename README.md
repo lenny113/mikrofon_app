@@ -100,8 +100,11 @@ Snorkelytter/
 
 Ideer som passer rett inn i denne strukturen:
 
-- **Egen modell**: eksporter klippene du har merket Ja/Nei/Noen andre, tren en lydmodell i Create ML,
-  og lag en ny `SnoreClassifier` som bruker den.
+- **Egen modell**: under Innstillinger → «Eksporter merkede klipp» får du en zip med lyden og
+  `labels.csv`/`labels.json` (kolonnen `training_label` er klassen, f.eks. `snoring`, `not_snoring`,
+  `snoring_other_person`). Den kan brukes til å trene en lydmodell (Create ML på Mac, eller i Python
+  med coremltools uten Mac), som så kobles inn som en ny `SnoreClassifier`. Nye lydtyper legges til i
+  `SoundCategory`.
 - **Statistikk og grafer** over flere netter (Swift Charts), bygget på `SleepSession` og `SnoreEvent`.
 - **Apple Health**: skriv søvnøkter til Helse.
 - **Andre lyder** (prating i søvne, hosting): Apples klassifisering kjenner over 300 lyder.

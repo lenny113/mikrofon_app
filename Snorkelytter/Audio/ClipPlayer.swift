@@ -27,6 +27,8 @@ final class ClipPlayer {
     /// Starts the clip from the beginning (restarts it if it is already playing).
     func play(_ fileName: String) {
         stop()
+        // Switching to playback mode would stop tonight's recording.
+        guard !SleepController.shared.isListening else { return }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default)

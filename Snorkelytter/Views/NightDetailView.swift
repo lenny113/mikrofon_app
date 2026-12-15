@@ -3,6 +3,7 @@ import SwiftData
 
 struct NightDetailView: View {
     let session: SleepSession
+    @Environment(SleepController.self) private var sleep
 
     var body: some View {
         List {
@@ -18,7 +19,9 @@ struct NightDetailView: View {
                 Text("Snorketiden teller klipp du har svart «Ja» på, og klipp du ikke har vurdert ennå.")
             }
 
-            if session.unreviewedCount > 0 {
+            // Playing audio switches the audio mode, which would stop tonight's
+            // recording, so the review is hidden while the app is listening.
+            if session.unreviewedCount > 0 && !sleep.isListening {
                 Section {
                     NavigationLink {
                         MorningReviewView(session: session)
@@ -29,7 +32,7 @@ struct NightDetailView: View {
                 }
             }
 
-            Section("Er dette snorking?") {
+            Section(SoundCategory.snoring.question) {
                 if session.events.isEmpty {
                     Text("Ingen snorking oppdaget denne natten.")
                         .foregroundStyle(.secondary)
@@ -61,7 +64,7 @@ struct EventReviewRow: View {
                         .font(.largeTitle)
                 }
                 .buttonStyle(.borderless)
-                .disabled(sleep.isListening)
+                .disabled(sleep.isListening || !event.hasAudio)
                 .accessibilityLabel(isPlaying ? "Stopp avspilling" : "Spill av klipp")
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -91,7 +94,11 @@ struct EventReviewRow: View {
             }
             .controlSize(.small)
 
-            if sleep.isListening {
+            if !event.hasAudio {
+                Text("Lyden er slettet (svart «Nei»). Svaret er tatt vare på.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else if sleep.isListening {
                 Text("Stopp lyttingen for å spille av.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)

@@ -5,7 +5,13 @@ struct TonightView: View {
     @Environment(SleepController.self) private var sleep
     @Environment(ClipPlayer.self) private var player
     @Query(sort: \SleepSession.startedAt, order: .reverse) private var sessions: [SleepSession]
+    @Environment(\.scenePhase) private var scenePhase
     @State private var errorMessage: String?
+    /// The night shown in the morning review, if it is open.
+    @State private var reviewSession: SleepSession?
+    /// Night we already opened automatically while the app was in the foreground,
+    /// so closing the review does not make it pop up again right away.
+    @State private var autoOpenedNight: PersistentIdentifier?
 
     /// Latest finished night that still has clips to review.
     private var nightToReview: SleepSession? {
@@ -36,8 +42,8 @@ struct TonightView: View {
                     .accessibilityLabel(sleep.isListening ? "Stopp lytting" : "Start søvn")
 
                     if let night = nightToReview {
-                        NavigationLink {
-                            MorningReviewView(session: night)
+                        Button {
+                            reviewSession = night
                         } label: {
                             Label("Hør snorkingen (\(night.unreviewedCount) klipp)", systemImage: "play.circle.fill")
                                 .font(.headline)
@@ -58,6 +64,21 @@ struct TonightView: View {
                 .frame(maxWidth: .infinity)
             }
             .navigationTitle("Snorkelytter")
+            .navigationDestination(item: $reviewSession) { night in
+                MorningReviewView(session: night)
+            }
+            .onAppear(perform: openReviewIfNeeded)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    openReviewIfNeeded()
+                } else if phase == .background {
+                    autoOpenedNight = nil
+                }
+            }
+            .onChange(of: sleep.isListening) { _, listening in
+                // Pressing "Stopp" in the morning goes straight to the review.
+                if !listening { openReviewIfNeeded() }
+            }
             .alert("Noe gikk galt", isPresented: .constant(errorMessage != nil)) {
                 Button("OK") { errorMessage = nil }
             } message: {
@@ -127,6 +148,14 @@ struct TonightView: View {
         .foregroundStyle(.secondary)
         .padding()
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    /// Opens the morning review by itself when the latest night has unanswered clips.
+    private func openReviewIfNeeded() {
+        guard scenePhase == .active, reviewSession == nil,
+              let night = nightToReview, night.persistentModelID != autoOpenedNight else { return }
+        autoOpenedNight = night.persistentModelID
+        reviewSession = night
     }
 
     private func toggle() {
