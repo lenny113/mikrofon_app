@@ -5,7 +5,7 @@ import UIKit
 @MainActor
 enum ScreenDimmer {
     static let enabledKey = "dimScreenAtNight"
-    static let nightBrightness: CGFloat = 0.02
+    static let nightBrightness: CGFloat = 0
 
     private static var savedBrightness: CGFloat?
 

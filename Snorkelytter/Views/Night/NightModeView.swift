@@ -7,7 +7,8 @@ struct NightModeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showFactors = true
 
-    private let dimText = Color.white.opacity(0.28)
+    /// Dim red: easiest on the eyes in the dark, and keeps the screen almost black.
+    private let dimText = Color(red: 0.55, green: 0.12, blue: 0.1).opacity(0.7)
 
     private var asksFactors: Bool {
         guard showFactors, let session = sleep.currentSession else { return false }
@@ -56,9 +57,12 @@ struct NightModeView: View {
 
             Spacer()
 
-            Text("Du kan låse skjermen. Ikke sveip appen bort,\nda slutter den å lytte.")
-                .font(.footnote)
-                .multilineTextAlignment(.center)
+            VStack(alignment: .leading, spacing: 10) {
+                Label("La appen stå på hele natten.", systemImage: "moon.zzz.fill")
+                Label("Du kan låse telefonen med sideknappen. Den lytter videre.", systemImage: "lock.fill")
+                Label("Ikke sveip appen bort. Da stopper opptaket.", systemImage: "xmark.app.fill")
+            }
+            .font(.callout)
 
             StopHoldButton { sleep.stop() }
                 .padding(.bottom, 24)

@@ -150,7 +150,7 @@ struct MorningReviewView: View {
     private func start() {
         guard !didStart else { return }
         didStart = true
-        queue = ReviewQueue(items: session.sortedEvents.filter { $0.label == .unreviewed && $0.hasAudio })
+        queue = ReviewQueue(items: session.sortedEvents.filter { $0.label == .unreviewed && $0.hasAudio && $0.detectedSound != SoundCategory.unclassified.id })
         playCurrent()
     }
 

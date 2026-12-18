@@ -6,7 +6,9 @@ struct TonightView: View {
     @Environment(ClipPlayer.self) private var player
     @Query(sort: \SleepSession.startedAt, order: .reverse) private var sessions: [SleepSession]
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.modelContext) private var context
     @State private var errorMessage: String?
+    @State private var analyzing = false
     /// The night shown in the morning review, if it is open.
     @State private var reviewSession: SleepSession?
     /// Night we already opened automatically while the app was in the foreground,
@@ -24,6 +26,10 @@ struct TonightView: View {
             ScrollView {
                 VStack(spacing: 28) {
                     statusText
+
+                    if analyzing {
+                        ProgressView("Analyserer nattens lyder …")
+                    }
 
                     Button(action: toggle) {
                         VStack(spacing: 8) {
@@ -67,17 +73,16 @@ struct TonightView: View {
             .navigationDestination(item: $reviewSession) { night in
                 MorningReviewView(session: night)
             }
-            .onAppear(perform: openReviewIfNeeded)
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
-                    openReviewIfNeeded()
-                } else if phase == .background {
+            .task(id: scenePhase) {
+                if scenePhase == .active {
+                    await analyzeThenOpenReview()
+                } else if scenePhase == .background {
                     autoOpenedNight = nil
                 }
             }
             .onChange(of: sleep.isListening) { _, listening in
                 // Pressing "Stopp" in the morning goes straight to the review.
-                if !listening { openReviewIfNeeded() }
+                if !listening { Task { await analyzeThenOpenReview() } }
             }
             .fullScreenCover(isPresented: Binding(get: { sleep.isListening }, set: { _ in })) {
                 NightModeView()
@@ -152,6 +157,16 @@ struct TonightView: View {
         .foregroundStyle(.secondary)
         .padding()
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    /// Clips recorded with the screen locked are classified first, so the review
+    /// asks the right question.
+    private func analyzeThenOpenReview() async {
+        guard !sleep.isListening else { return }
+        analyzing = true
+        await ClipAnalysis.classifyPending(in: context)
+        analyzing = false
+        openReviewIfNeeded()
     }
 
     /// Opens the morning review by itself when the latest night has unanswered clips.

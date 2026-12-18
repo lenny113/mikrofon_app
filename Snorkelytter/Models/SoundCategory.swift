@@ -31,11 +31,19 @@ struct SoundCategory: Hashable, Identifiable {
         symbol: "waveform.path", appleIdentifiers: []
     )
 
+    /// Recorded by loudness while the screen was locked; the sound type is found
+    /// when the app is opened (see `ClipAnalysis`). Never shown as a choice.
+    static let unclassified = SoundCategory(
+        id: "unclassified", name: "Ikke analysert", question: "Er dette snorking?",
+        symbol: "waveform", appleIdentifiers: []
+    )
+
     static let all: [SoundCategory] = [.snoring, .talking, .cough, .noise]
     static var detectable: [SoundCategory] { all.filter(\.isDetectable) }
 
     static func named(_ id: String) -> SoundCategory {
-        all.first { $0.id == id }
+        if id == unclassified.id { return unclassified }
+        return all.first { $0.id == id }
             ?? SoundCategory(id: id, name: id, question: "Er dette \(id)?", symbol: "questionmark", appleIdentifiers: [])
     }
 

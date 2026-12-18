@@ -44,6 +44,9 @@ final class ListeningEngine {
     private var recorder: ClipRecorder?
     private var segmenter = SnoreSegmenter(config: .init())
     private var framePosition: AVAudioFramePosition = 0
+    private var sampleRate: Double = 48_000
+    private var health = ClassifierHealth()
+    private var loudness = LoudnessDetector()
     private var clipStartedAt: Date?
     private var lastLevelUpdate = Date.distantPast
 
@@ -92,7 +95,10 @@ final class ListeningEngine {
         let classifier = makeClassifier(categories)
         classifier.onResult = { [weak self] time, confidence, sound in
             guard let self else { return }
-            self.queue.async { self.handle(time: time, confidence: confidence, sound: sound) }
+            self.queue.async {
+                self.health.resultArrived(at: time)
+                self.handle(time: time, confidence: confidence, sound: sound)
+            }
         }
         try classifier.start(format: format)
 
@@ -102,6 +108,9 @@ final class ListeningEngine {
             self.recorder = ClipRecorder(format: format, preRollSeconds: config.preRollSeconds)
             self.segmenter = SnoreSegmenter(config: config)
             self.framePosition = 0
+            self.sampleRate = format.sampleRate
+            self.health = ClassifierHealth()
+            self.loudness = LoudnessDetector()
         }
 
         // Store buffere = færre oppvåkninger av CPU = mindre strømbruk.
@@ -132,10 +141,19 @@ final class ListeningEngine {
         framePosition += AVAudioFramePosition(buffer.frameLength)
         recorder?.append(buffer)
 
+        let level = buffer.rmsLevel
+        let loud = loudness.isLoud(db: LoudnessDetector.decibels(rms: level))
+
+        // iOS does not let Apple's classifier run while the screen is locked. Then we
+        // record by loudness instead, and the clip is classified when the app is opened.
+        let streamTime = Double(framePosition) / sampleRate
+        if health.useLoudness(streamTime: streamTime) {
+            handle(time: streamTime, confidence: loud ? 1 : 0, sound: SoundCategory.unclassified.id)
+        }
+
         let now = Date()
         if now.timeIntervalSince(lastLevelUpdate) > 0.25 {
             lastLevelUpdate = now
-            let level = buffer.rmsLevel
             DispatchQueue.main.async { [weak self] in self?.onLevel?(level) }
         }
     }
@@ -176,7 +194,8 @@ final class ListeningEngine {
             fileName: finished.fileName,
             startedAt: startedAt,
             duration: finished.duration,
-            peakConfidence: peak,
+            // A loudness clip has no real confidence until it is analyzed.
+            peakConfidence: sound == SoundCategory.unclassified.id ? 0 : peak,
             sound: sound
         )
     }
