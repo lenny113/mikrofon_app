@@ -61,9 +61,13 @@ struct SessionRow: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
-            FactorIcons(session: session)
-                .font(.caption)
-                .foregroundStyle(.tint)
+            HStack(spacing: 12) {
+                RestedLabel(score: session.restedScore)
+                    .foregroundStyle(.secondary)
+                FactorIcons(session: session)
+                    .foregroundStyle(.tint)
+            }
+            .font(.caption)
         }
         .padding(.vertical, 2)
     }

@@ -32,6 +32,8 @@ struct NightDetailView: View {
                 }
             }
 
+            MorningSection(session: session)
+
             FactorsSection(session: session)
 
             // Playing audio switches the audio mode, which would stop tonight's

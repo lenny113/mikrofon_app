@@ -29,6 +29,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
         # Export zips in Documents/Eksport are visible in the Files app and via cable on Windows.
+        NSHealthShareUsageDescription: "Snorkelytter leser søvntid og søvnfaser fra Apple Helse (for eksempel fra Garmin-klokka) for å sammenligne med snorkingen. Ingenting skrives til Helse, og ingenting sendes på nett."
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
     settings:

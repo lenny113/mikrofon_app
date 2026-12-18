@@ -57,6 +57,8 @@ struct SettingsView: View {
                     Text("Skjermen blir nesten svart mens appen lytter, og lysstyrken settes tilbake når du stopper. Du kan også bare låse telefonen. Appen lytter videre så lenge du ikke sveiper den bort.")
                 }
 
+                HealthSettingsSection()
+
                 Section {
                     Toggle("Slett «Nei»-klipp automatisk", isOn: $autoDeleteRejected)
                 } header: {

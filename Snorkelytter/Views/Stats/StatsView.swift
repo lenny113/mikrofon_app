@@ -17,7 +17,8 @@ struct StatsView: View {
                     date: $0.startedAt,
                     snoreMinutes: $0.likelySnoreSeconds / 60,
                     factors: $0.factorIDs,
-                    factorsAnswered: $0.factorsAnswered
+                    factorsAnswered: $0.factorsAnswered,
+                    rested: $0.restedScore
                 )
             }
     }
@@ -50,11 +51,32 @@ struct StatsView: View {
                             LabeledContent("Antall netter", value: "\(nights.count)")
                         }
 
+                        restedSection
+
                         factorSection
                     }
                 }
             }
             .navigationTitle("Statistikk")
+        }
+    }
+
+    @ViewBuilder
+    private var restedSection: some View {
+        if let average = NightStats.averageRested(nights) {
+            Section {
+                LabeledContent("Snitt uthvilt", value: String(format: "%.1f av 5", average))
+                if let comparison = NightStats.restedBySnoring(nights) {
+                    LabeledContent("Netter med lite snorking", value: String(format: "%.1f", comparison.lessSnoring))
+                    LabeledContent("Netter med mye snorking", value: String(format: "%.1f", comparison.moreSnoring))
+                }
+            } header: {
+                Text("Hvor uthvilt")
+            } footer: {
+                Text(NightStats.restedBySnoring(nights) == nil
+                     ? "Svar på morgenspørsmålet minst \(NightStats.minimumNights) morgener for å se om snorking henger sammen med hvor uthvilt du er."
+                     : "Nettene er delt i to like store grupper etter hvor mye du snorket.")
+            }
         }
     }
 

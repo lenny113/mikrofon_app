@@ -15,9 +15,15 @@ struct TonightView: View {
     /// so closing the review does not make it pop up again right away.
     @State private var autoOpenedNight: PersistentIdentifier?
 
-    /// Latest finished night that still has clips to review.
+    /// Latest finished night that still has clips to review, or last night if the
+    /// morning question hasn't been answered yet.
     private var nightToReview: SleepSession? {
         guard !sleep.isListening else { return nil }
+        if let last = sessions.first(where: { $0.endedAt != nil }),
+           !last.restedAnswered,
+           let end = last.endedAt, Date.now.timeIntervalSince(end) < 18 * 60 * 60 {
+            return last
+        }
         return sessions.first { $0.endedAt != nil && $0.unreviewedCount > 0 }
     }
 
@@ -51,7 +57,8 @@ struct TonightView: View {
                         Button {
                             reviewSession = night
                         } label: {
-                            Label("Hør klippene (\(night.unreviewedCount) klipp)", systemImage: "play.circle.fill")
+                            Label(night.unreviewedCount > 0 ? "Hør klippene (\(night.unreviewedCount) klipp)" : "Hvor uthvilt er du?",
+                                  systemImage: night.unreviewedCount > 0 ? "play.circle.fill" : "sun.horizon.fill")
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
                         }
@@ -165,6 +172,7 @@ struct TonightView: View {
         guard !sleep.isListening else { return }
         analyzing = true
         await ClipAnalysis.classifyPending(in: context)
+        await HealthSleepReader.refreshRecent(in: context)
         analyzing = false
         openReviewIfNeeded()
     }

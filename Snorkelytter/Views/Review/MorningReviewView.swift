@@ -16,12 +16,19 @@ struct MorningReviewView: View {
     @State private var didStart = false
     /// True after "Nei": we ask what the sound really was before moving on.
     @State private var askingWhatItWas = false
+    /// The morning question is shown first, once per night.
+    @State private var askingRested = false
 
     private var current: SnoreEvent? { queue.current }
 
     var body: some View {
         VStack(spacing: 20) {
-            if let event = current {
+            if askingRested {
+                RestedQuestionView(session: session) {
+                    askingRested = false
+                    playCurrent()
+                }
+            } else if let event = current {
                 clipCard(event)
                 answerButtons(for: event)
             } else if didStart {
@@ -29,7 +36,7 @@ struct MorningReviewView: View {
             }
         }
         .padding()
-        .navigationTitle("Hør klippene")
+        .navigationTitle(askingRested ? "" : "Hør klippene")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -131,7 +138,7 @@ struct MorningReviewView: View {
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 64))
                 .foregroundStyle(.green)
-            Text(queue.items.isEmpty ? "Ingen klipp å vurdere" : "Ferdig!")
+            Text(queue.items.isEmpty ? "Ingen klipp å høre på i dag" : "Ferdig!")
                 .font(.title.bold())
             if !queue.items.isEmpty {
                 Text("Du vurderte \(queue.items.count) klipp.")
@@ -151,7 +158,8 @@ struct MorningReviewView: View {
         guard !didStart else { return }
         didStart = true
         queue = ReviewQueue(items: session.sortedEvents.filter { $0.label == .unreviewed && $0.hasAudio && $0.detectedSound != SoundCategory.unclassified.id })
-        playCurrent()
+        askingRested = !session.restedAnswered
+        if !askingRested { playCurrent() }
     }
 
     private func answer(_ label: ReviewLabel, for event: SnoreEvent) {

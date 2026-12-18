@@ -7,8 +7,17 @@ struct NightSummary: Equatable, Identifiable {
     /// Evening factor ids. Only meaningful when `factorsAnswered` is true.
     var factors: Set<String> = []
     var factorsAnswered = false
+    /// "Hvor uthvilt" 1–5, if answered.
+    var rested: Int? = nil
 
     var id: Date { date }
+}
+
+/// How rested you felt on the nights with least and most snoring.
+struct RestedBySnoring: Equatable {
+    let lessSnoring: Double
+    let moreSnoring: Double
+    let nights: Int
 }
 
 /// Average snoring on nights with and without one evening factor.
@@ -85,5 +94,24 @@ enum NightStats {
                 withoutCount: without.count
             )
         }
+    }
+
+    /// Average "rested" score. `nil` without answers.
+    static func averageRested(_ nights: [NightSummary]) -> Double? {
+        let scores = nights.compactMap(\.rested)
+        guard !scores.isEmpty else { return nil }
+        return Double(scores.reduce(0, +)) / Double(scores.count)
+    }
+
+    /// Splits the answered nights in half by snoring and compares how rested you
+    /// felt. Needs at least `minimumNights` answered nights.
+    static func restedBySnoring(_ nights: [NightSummary]) -> RestedBySnoring? {
+        let answered = nights.filter { $0.rested != nil }.sorted { $0.snoreMinutes < $1.snoreMinutes }
+        guard answered.count >= minimumNights else { return nil }
+        let half = answered.count / 2
+        let less = Array(answered.prefix(half))
+        let more = Array(answered.suffix(half))
+        guard let lessAverage = averageRested(less), let moreAverage = averageRested(more) else { return nil }
+        return RestedBySnoring(lessSnoring: lessAverage, moreSnoring: moreAverage, nights: answered.count)
     }
 }

@@ -20,6 +20,21 @@ final class SleepSession {
     /// False when the evening questions were skipped (so "none chosen" means unknown).
     var factorsAnswered: Bool = false
 
+    /// "Hvor uthvilt er du?" 1–5, answered in the morning.
+    var restedScore: Int?
+    /// True once the morning question was answered or skipped.
+    var restedAnswered: Bool = false
+
+    /// Sleep from Apple Health (e.g. synced from a Garmin watch), in minutes.
+    /// `nil` until fetched, or when Health has no data for the night.
+    var healthAsleepMinutes: Double?
+    var healthDeepMinutes: Double?
+    var healthREMMinutes: Double?
+    var healthCoreMinutes: Double?
+    var healthAwakeMinutes: Double?
+    /// Name of the app that wrote the sleep data (e.g. "Connect").
+    var healthSource: String?
+
     @Relationship(deleteRule: .cascade, inverse: \SnoreEvent.session)
     var events: [SnoreEvent] = []
 

@@ -58,9 +58,23 @@ jobs:
           zip -qry Snorkelytter.ipa Payload
           ls -lh Snorkelytter.ipa
 
+      # Same app, with the Apple Health permission written into it (ad-hoc signed),
+      # so Sideloadly can carry it over. Whether it survives depends on Sideloadly
+      # and the Apple ID; the plain .ipa above is unaffected either way.
+      - name: Pakk som .ipa med Apple Helse
+        run: |
+          rm -rf health && mkdir -p health/Payload
+          cp -R build/Snorkelytter.xcarchive/Products/Applications/Snorkelytter.app health/Payload/
+          codesign --force --sign - --entitlements Config/Snorkelytter-Health.entitlements health/Payload/Snorkelytter.app
+          codesign -d --entitlements - health/Payload/Snorkelytter.app
+          (cd health && zip -qry ../Snorkelytter-Helse.ipa Payload)
+          ls -lh Snorkelytter-Helse.ipa
+
       - name: Last opp .ipa
         uses: actions/upload-artifact@v6
         with:
           name: Snorkelytter-ipa
-          path: Snorkelytter.ipa
+          path: |
+            Snorkelytter.ipa
+            Snorkelytter-Helse.ipa
           retention-days: 30

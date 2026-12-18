@@ -73,4 +73,24 @@ final class NightStatsTests: XCTestCase {
         XCTAssertTrue(NightStats.factorEffects([night(30, ["alcohol"]), night(20, ["alcohol"])]).isEmpty)
         XCTAssertTrue(NightStats.factorEffects([]).isEmpty)
     }
+
+    private func rested(_ minutes: Double, _ score: Int?) -> NightSummary {
+        NightSummary(date: .now, snoreMinutes: minutes, rested: score)
+    }
+
+    func testAverageRested() {
+        XCTAssertNil(NightStats.averageRested([rested(10, nil)]))
+        XCTAssertEqual(NightStats.averageRested([rested(10, 2), rested(10, 4), rested(5, nil)]), 3)
+    }
+
+    func testRestedBySnoring() {
+        let result = NightStats.restedBySnoring([
+            rested(5, 5), rested(50, 2), rested(10, 4), rested(60, 1), rested(30, nil),
+        ])
+        XCTAssertEqual(result, RestedBySnoring(lessSnoring: 4.5, moreSnoring: 1.5, nights: 4))
+    }
+
+    func testRestedBySnoringNeedsEnoughNights() {
+        XCTAssertNil(NightStats.restedBySnoring([rested(5, 5), rested(50, 2), rested(10, 4)]))
+    }
 }
