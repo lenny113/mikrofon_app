@@ -15,7 +15,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Installer XcodeGen
         run: brew install xcodegen
@@ -25,6 +25,18 @@ jobs:
 
       - name: Vis Xcode-versjon
         run: xcodebuild -version
+
+      - name: Kjør tester (iPhone-simulator)
+        run: |
+          DEVICE_ID=$(xcrun simctl list devices available -j \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
+          echo "Simulator: $DEVICE_ID"
+          xcodebuild test \
+            -project Snorkelytter.xcodeproj \
+            -scheme Snorkelytter \
+            -destination "id=$DEVICE_ID" \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO
 
       - name: Bygg (usignert)
         run: |
@@ -47,7 +59,7 @@ jobs:
           ls -lh Snorkelytter.ipa
 
       - name: Last opp .ipa
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Snorkelytter-ipa
           path: Snorkelytter.ipa

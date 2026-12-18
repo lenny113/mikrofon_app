@@ -28,6 +28,9 @@ targets:
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
+        # Export zips in Documents/Eksport are visible in the Files app and via cable on Windows.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: no.lenny113.snorkelytter
@@ -35,4 +38,17 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
-    scheme: {}
+    scheme:
+      testTargets:
+        - SnorkelytterTests
+  SnorkelytterTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SnorkelytterTests
+    dependencies:
+      - target: Snorkelytter
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: no.lenny113.snorkelytter.tests
+        GENERATE_INFOPLIST_FILE: YES

@@ -3,6 +3,7 @@ import SwiftData
 
 struct NightDetailView: View {
     let session: SleepSession
+    @Environment(SleepController.self) private var sleep
 
     var body: some View {
         List {
@@ -14,24 +15,41 @@ struct NightDetailView: View {
                 LabeledContent("Snorking (ca.)",
                                value: Duration.seconds(session.likelySnoreSeconds)
                                    .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated)))
+                if let listened = session.listenedSeconds {
+                    LabeledContent {
+                        Text(Duration.seconds(listened).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
+                    } label: {
+                        CoverageLabel(session: session)
+                    }
+                }
             } footer: {
-                Text("Snorketiden teller klipp du har svart «Ja» på, og klipp du ikke har vurdert ennå.")
+                VStack(alignment: .leading, spacing: 6) {
+                    if session.endedUnexpectedly {
+                        Text("Appen ble lukket før du trykket Stopp\(session.lastHeartbeat.map { ", rundt kl. \($0.formatted(date: .omitted, time: .shortened))" } ?? ""). Natten mangler etter det.")
+                            .foregroundStyle(.orange)
+                    }
+                    Text("Snorketiden teller klipp du har svart «Ja» på, og klipp du ikke har vurdert ennå.")
+                }
             }
 
-            if session.unreviewedCount > 0 {
+            FactorsSection(session: session)
+
+            // Playing audio switches the audio mode, which would stop tonight's
+            // recording, so the review is hidden while the app is listening.
+            if session.unreviewedCount > 0 && !sleep.isListening {
                 Section {
                     NavigationLink {
                         MorningReviewView(session: session)
                     } label: {
-                        Label("Hør snorkingen (\(session.unreviewedCount) klipp)", systemImage: "play.circle.fill")
+                        Label("Hør klippene (\(session.unreviewedCount) klipp)", systemImage: "play.circle.fill")
                             .font(.headline)
                     }
                 }
             }
 
-            Section("Er dette snorking?") {
+            Section("Klipp") {
                 if session.events.isEmpty {
-                    Text("Ingen snorking oppdaget denne natten.")
+                    Text("Ingen lyder oppdaget denne natten.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(session.sortedEvents) { event in
@@ -61,12 +79,17 @@ struct EventReviewRow: View {
                         .font(.largeTitle)
                 }
                 .buttonStyle(.borderless)
-                .disabled(sleep.isListening)
+                .disabled(sleep.isListening || !event.hasAudio)
                 .accessibilityLabel(isPlaying ? "Stopp avspilling" : "Spill av klipp")
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(event.startedAt, style: .time)
-                        .font(.headline)
+                    HStack(spacing: 6) {
+                        Text(event.startedAt, style: .time)
+                        Label(event.category.name, systemImage: event.category.symbol)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.headline)
                     Text("\(Int(event.duration.rounded())) sek · \(Int((event.peakConfidence * 100).rounded())) % sikker")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -78,6 +101,9 @@ struct EventReviewRow: View {
                         .accessibilityLabel(event.label.title)
                 }
             }
+
+            Text(event.category.question)
+                .font(.subheadline)
 
             HStack {
                 ForEach(ReviewLabel.choices) { choice in
@@ -91,7 +117,24 @@ struct EventReviewRow: View {
             }
             .controlSize(.small)
 
-            if sleep.isListening {
+            if event.label == .notSnoring {
+                Picker("Hva var det?", selection: Binding(
+                    get: { event.correctedSound },
+                    set: { event.correctedSound = $0 }
+                )) {
+                    Text("Vet ikke").tag(String?.none)
+                    ForEach(SoundCategory.all.filter { $0.id != event.detectedSound }) { category in
+                        Label(category.name, systemImage: category.symbol).tag(Optional(category.id))
+                    }
+                }
+                .font(.subheadline)
+            }
+
+            if !event.hasAudio {
+                Text("Lyden er slettet (svart «Nei»). Svaret er tatt vare på.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else if sleep.isListening {
                 Text("Stopp lyttingen for å spille av.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)

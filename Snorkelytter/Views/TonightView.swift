@@ -5,7 +5,15 @@ struct TonightView: View {
     @Environment(SleepController.self) private var sleep
     @Environment(ClipPlayer.self) private var player
     @Query(sort: \SleepSession.startedAt, order: .reverse) private var sessions: [SleepSession]
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.modelContext) private var context
     @State private var errorMessage: String?
+    @State private var analyzing = false
+    /// The night shown in the morning review, if it is open.
+    @State private var reviewSession: SleepSession?
+    /// Night we already opened automatically while the app was in the foreground,
+    /// so closing the review does not make it pop up again right away.
+    @State private var autoOpenedNight: PersistentIdentifier?
 
     /// Latest finished night that still has clips to review.
     private var nightToReview: SleepSession? {
@@ -18,6 +26,10 @@ struct TonightView: View {
             ScrollView {
                 VStack(spacing: 28) {
                     statusText
+
+                    if analyzing {
+                        ProgressView("Analyserer nattens lyder …")
+                    }
 
                     Button(action: toggle) {
                         VStack(spacing: 8) {
@@ -36,10 +48,10 @@ struct TonightView: View {
                     .accessibilityLabel(sleep.isListening ? "Stopp lytting" : "Start søvn")
 
                     if let night = nightToReview {
-                        NavigationLink {
-                            MorningReviewView(session: night)
+                        Button {
+                            reviewSession = night
                         } label: {
-                            Label("Hør snorkingen (\(night.unreviewedCount) klipp)", systemImage: "play.circle.fill")
+                            Label("Hør klippene (\(night.unreviewedCount) klipp)", systemImage: "play.circle.fill")
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
                         }
@@ -58,6 +70,23 @@ struct TonightView: View {
                 .frame(maxWidth: .infinity)
             }
             .navigationTitle("Snorkelytter")
+            .navigationDestination(item: $reviewSession) { night in
+                MorningReviewView(session: night)
+            }
+            .task(id: scenePhase) {
+                if scenePhase == .active {
+                    await analyzeThenOpenReview()
+                } else if scenePhase == .background {
+                    autoOpenedNight = nil
+                }
+            }
+            .onChange(of: sleep.isListening) { _, listening in
+                // Pressing "Stopp" in the morning goes straight to the review.
+                if !listening { Task { await analyzeThenOpenReview() } }
+            }
+            .fullScreenCover(isPresented: Binding(get: { sleep.isListening }, set: { _ in })) {
+                NightModeView()
+            }
             .alert("Noe gikk galt", isPresented: .constant(errorMessage != nil)) {
                 Button("OK") { errorMessage = nil }
             } message: {
@@ -73,7 +102,7 @@ struct TonightView: View {
             Text("Trykk når du legger deg.")
                 .foregroundStyle(.secondary)
         case .listening:
-            Label(sleep.isRecordingClip ? "Tar opp snorking …" : "Lytter …",
+            Label(sleep.isRecordingClip ? "Tar opp lyd …" : "Lytter …",
                   systemImage: sleep.isRecordingClip ? "waveform.circle.fill" : "ear")
                 .foregroundStyle(sleep.isRecordingClip ? .red : .green)
                 .font(.headline)
@@ -121,12 +150,31 @@ struct TonightView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Legg telefonen på nattbordet, med mikrofonen (bunnen) mot deg.", systemImage: "iphone")
             Label("Sett den gjerne på lading. Lytting hele natten bruker litt strøm.", systemImage: "battery.100.bolt")
-            Label("Bare korte klipp rundt snorking lagres, og alt blir på telefonen.", systemImage: "lock.fill")
+            Label("Bare korte klipp rundt lydene lagres, og alt blir på telefonen.", systemImage: "lock.fill")
+            Label("Lås gjerne skjermen, men ikke sveip appen bort i app-oversikten. Da slutter den å lytte.", systemImage: "hand.raised.fill")
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
         .padding()
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    /// Clips recorded with the screen locked are classified first, so the review
+    /// asks the right question.
+    private func analyzeThenOpenReview() async {
+        guard !sleep.isListening else { return }
+        analyzing = true
+        await ClipAnalysis.classifyPending(in: context)
+        analyzing = false
+        openReviewIfNeeded()
+    }
+
+    /// Opens the morning review by itself when the latest night has unanswered clips.
+    private func openReviewIfNeeded() {
+        guard scenePhase == .active, reviewSession == nil,
+              let night = nightToReview, night.persistentModelID != autoOpenedNight else { return }
+        autoOpenedNight = night.persistentModelID
+        reviewSession = night
     }
 
     private func toggle() {

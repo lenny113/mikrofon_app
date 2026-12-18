@@ -4,14 +4,14 @@ import AppIntents
 /// («Når Søvn-fokus slås på» eller «Når laderen kobles til»).
 struct StartSleepIntent: AppIntent {
     static var title: LocalizedStringResource = "Start søvn"
-    static var description = IntentDescription("Begynner å lytte etter snorking.")
+    static var description = IntentDescription("Begynner å lytte etter snorking og andre lyder.")
     /// iOS krever at appen er i forgrunnen når mikrofonen slås på.
     static var openAppWhenRun: Bool = true
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         try await SleepController.shared.start()
-        return .result(dialog: "Lytter etter snorking. God natt!")
+        return .result(dialog: "Lytter. God natt!")
     }
 }
 

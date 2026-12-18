@@ -52,6 +52,7 @@ struct SessionRow: View {
             HStack(spacing: 12) {
                 Label(Duration.seconds(session.duration).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)),
                       systemImage: "bed.double")
+                CoverageLabel(session: session)
                 Label("\(session.events.count) klipp", systemImage: "waveform")
                 if session.unreviewedCount > 0 {
                     Label("\(session.unreviewedCount) nye", systemImage: "questionmark.circle")
@@ -60,6 +61,9 @@ struct SessionRow: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            FactorIcons(session: session)
+                .font(.caption)
+                .foregroundStyle(.tint)
         }
         .padding(.vertical, 2)
     }

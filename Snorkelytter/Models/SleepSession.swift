@@ -1,11 +1,24 @@
 import Foundation
 import SwiftData
 
-/// Én natt (fra du trykker «Start søvn» til du stopper).
+/// One night (from "Start søvn" until it is stopped).
 @Model
 final class SleepSession {
     var startedAt: Date
     var endedAt: Date?
+
+    /// Seconds the microphone was actually listening. `nil` for nights recorded
+    /// before this was tracked.
+    var listenedSeconds: Double?
+    /// Last time we know the app was listening (updated every minute).
+    var lastHeartbeat: Date?
+    /// True when the app was closed (or crashed) before "Stopp" was pressed.
+    var endedUnexpectedly: Bool = false
+
+    /// Ids of `SleepFactor`s chosen before bed.
+    var factorsRaw: String = ""
+    /// False when the evening questions were skipped (so "none chosen" means unknown).
+    var factorsAnswered: Bool = false
 
     @Relationship(deleteRule: .cascade, inverse: \SnoreEvent.session)
     var events: [SnoreEvent] = []
@@ -26,10 +39,28 @@ final class SleepSession {
         events.filter { $0.label == .unreviewed }.count
     }
 
-    /// Sekunder med snorking som du har bekreftet (eller som ikke er vurdert ennå).
+    /// Seconds of the user's own snoring: confirmed or not yet reviewed.
     var likelySnoreSeconds: TimeInterval {
+        seconds(of: SoundCategory.snoring.id)
+    }
+
+    func seconds(of sound: String) -> TimeInterval {
         events
-            .filter { $0.label == .snoring || $0.label == .unreviewed }
+            .filter { $0.actualSound == sound }
             .reduce(0) { $0 + $1.duration }
+    }
+
+    var factorIDs: Set<String> {
+        get { SleepFactor.decode(factorsRaw) }
+        set { factorsRaw = SleepFactor.encode(newValue) }
+    }
+
+    var factors: [SleepFactor] {
+        SleepFactor.all.filter { factorIDs.contains($0.id) }
+    }
+
+    /// Share of the night the app was listening (0–1), or `nil` if unknown.
+    var coverage: Double? {
+        ListeningCoverage.fraction(listened: listenedSeconds, from: startedAt, to: endedAt ?? .now)
     }
 }
