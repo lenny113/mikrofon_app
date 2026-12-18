@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage(SleepController.thresholdKey) private var threshold = SleepController.defaultThreshold
     @AppStorage(ClipCleanup.enabledKey) private var autoDeleteRejected = true
+    @AppStorage(ScreenDimmer.enabledKey) private var dimScreen = true
     @AppStorage(SoundCategory.enabledKey) private var enabledSounds =
         SoundCategory.defaultEnabledIDs.sorted().joined(separator: ",")
 
@@ -46,6 +47,14 @@ struct SettingsView: View {
                     Text("Lytt etter")
                 } footer: {
                     Text("Lydene appen tar opp klipp av. Er ingen valgt, lytter den etter snorking. Gjelder fra neste gang du starter.")
+                }
+
+                Section {
+                    Toggle("Demp lysstyrken om natten", isOn: $dimScreen)
+                } header: {
+                    Text("Nattskjerm")
+                } footer: {
+                    Text("Skjermen blir nesten svart mens appen lytter, og lysstyrken settes tilbake når du stopper. Du kan også bare låse telefonen. Appen lytter videre så lenge du ikke sveiper den bort.")
                 }
 
                 Section {

@@ -43,4 +43,34 @@ final class NightStatsTests: XCTestCase {
         XCTAssertEqual(NightStats.average(nights([])), 0)
         XCTAssertEqual(NightStats.average(nights([10, 20])), 15)
     }
+
+    private func night(_ minutes: Double, _ factors: Set<String>, answered: Bool = true) -> NightSummary {
+        NightSummary(date: .now, snoreMinutes: minutes, factors: factors, factorsAnswered: answered)
+    }
+
+    func testFactorEffects() {
+        let effects = NightStats.factorEffects([
+            night(30, ["alcohol"]),
+            night(40, ["alcohol", "late_meal"]),
+            night(10, []),
+            night(20, ["late_meal"]),
+        ])
+        XCTAssertEqual(effects.map(\.factorID), ["alcohol", "late_meal"])
+        XCTAssertEqual(effects[0], FactorEffect(factorID: "alcohol", withAverage: 35, withoutAverage: 15, withCount: 2, withoutCount: 2))
+    }
+
+    func testSkippedNightsAreIgnored() {
+        let effects = NightStats.factorEffects([
+            night(30, ["alcohol"]),
+            night(999, [], answered: false),
+            night(10, []),
+        ])
+        XCTAssertEqual(effects.first?.withoutAverage, 10)
+        XCTAssertEqual(effects.first?.withoutCount, 1)
+    }
+
+    func testFactorNeedsNightsWithAndWithout() {
+        XCTAssertTrue(NightStats.factorEffects([night(30, ["alcohol"]), night(20, ["alcohol"])]).isEmpty)
+        XCTAssertTrue(NightStats.factorEffects([]).isEmpty)
+    }
 }

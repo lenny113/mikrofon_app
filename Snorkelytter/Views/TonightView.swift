@@ -79,6 +79,9 @@ struct TonightView: View {
                 // Pressing "Stopp" in the morning goes straight to the review.
                 if !listening { openReviewIfNeeded() }
             }
+            .fullScreenCover(isPresented: Binding(get: { sleep.isListening }, set: { _ in })) {
+                NightModeView()
+            }
             .alert("Noe gikk galt", isPresented: .constant(errorMessage != nil)) {
                 Button("OK") { errorMessage = nil }
             } message: {
@@ -143,6 +146,7 @@ struct TonightView: View {
             Label("Legg telefonen på nattbordet, med mikrofonen (bunnen) mot deg.", systemImage: "iphone")
             Label("Sett den gjerne på lading. Lytting hele natten bruker litt strøm.", systemImage: "battery.100.bolt")
             Label("Bare korte klipp rundt lydene lagres, og alt blir på telefonen.", systemImage: "lock.fill")
+            Label("Lås gjerne skjermen, men ikke sveip appen bort i app-oversikten. Da slutter den å lytte.", systemImage: "hand.raised.fill")
         }
         .font(.footnote)
         .foregroundStyle(.secondary)

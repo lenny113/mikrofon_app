@@ -6,12 +6,20 @@ import Charts
 struct StatsView: View {
     @Query(sort: \SleepSession.startedAt) private var sessions: [SleepSession]
 
-    /// Finished nights, last 30.
+    /// Finished nights where the app listened at least half the night, last 30.
+    /// Nights with little coverage would make snoring look lower than it was.
     private var nights: [NightSummary] {
         sessions
-            .filter { $0.endedAt != nil }
+            .filter { $0.endedAt != nil && ($0.coverage ?? 1) >= 0.5 }
             .suffix(30)
-            .map { NightSummary(date: $0.startedAt, snoreMinutes: $0.likelySnoreSeconds / 60) }
+            .map {
+                NightSummary(
+                    date: $0.startedAt,
+                    snoreMinutes: $0.likelySnoreSeconds / 60,
+                    factors: $0.factorIDs,
+                    factorsAnswered: $0.factorsAnswered
+                )
+            }
     }
 
     var body: some View {
@@ -32,7 +40,7 @@ struct StatsView: View {
                         } header: {
                             Text("Minutter snorking per natt")
                         } footer: {
-                            Text("Teller klipp du har svart «Ja» på, og klipp du ikke har vurdert ennå.")
+                            Text("Teller klipp du har svart «Ja» på, og klipp du ikke har vurdert ennå. Netter der appen lyttet mindre enn halve natten er ikke med.")
                         }
 
                         Section("Utvikling") {
@@ -41,10 +49,39 @@ struct StatsView: View {
                                            value: "\(Int(NightStats.average(nights).rounded())) min")
                             LabeledContent("Antall netter", value: "\(nights.count)")
                         }
+
+                        factorSection
                     }
                 }
             }
             .navigationTitle("Statistikk")
+        }
+    }
+
+    @ViewBuilder
+    private var factorSection: some View {
+        let effects = NightStats.factorEffects(nights)
+        Section {
+            if effects.isEmpty {
+                Text("Svar på «Før du sover» noen kvelder, så ser du her om for eksempel alkohol eller sent måltid gir mer snorking.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(effects) { effect in
+                let factor = SleepFactor.named(effect.factorID)
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(factor.name, systemImage: factor.symbol)
+                        .font(.headline)
+                    Text("\(Int(effect.withAverage.rounded())) min snorking med (\(effect.withCount) netter), \(Int(effect.withoutAverage.rounded())) min uten (\(effect.withoutCount) netter)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Før du sov")
+        } footer: {
+            if !effects.isEmpty {
+                Text("Få netter gir usikre tall. Det blir tydeligere jo flere netter du har.")
+            }
         }
     }
 

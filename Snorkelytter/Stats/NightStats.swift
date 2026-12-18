@@ -4,8 +4,22 @@ import Foundation
 struct NightSummary: Equatable, Identifiable {
     let date: Date
     let snoreMinutes: Double
+    /// Evening factor ids. Only meaningful when `factorsAnswered` is true.
+    var factors: Set<String> = []
+    var factorsAnswered = false
 
     var id: Date { date }
+}
+
+/// Average snoring on nights with and without one evening factor.
+struct FactorEffect: Equatable, Identifiable {
+    let factorID: String
+    let withAverage: Double
+    let withoutAverage: Double
+    let withCount: Int
+    let withoutCount: Int
+
+    var id: String { factorID }
 }
 
 enum SnoreTrend: Equatable {
@@ -51,5 +65,25 @@ enum NightStats {
     static func average<C: Collection>(_ nights: C) -> Double where C.Element == NightSummary {
         guard !nights.isEmpty else { return 0 }
         return nights.reduce(0) { $0 + $1.snoreMinutes } / Double(nights.count)
+    }
+
+    /// Compares nights with and without each factor. Only nights where the
+    /// evening questions were answered count, and a factor needs at least one
+    /// night of each kind.
+    static func factorEffects(_ nights: [NightSummary]) -> [FactorEffect] {
+        let answered = nights.filter(\.factorsAnswered)
+        let ids = Set(answered.flatMap(\.factors))
+        return ids.sorted().compactMap { id in
+            let with = answered.filter { $0.factors.contains(id) }
+            let without = answered.filter { !$0.factors.contains(id) }
+            guard !with.isEmpty, !without.isEmpty else { return nil }
+            return FactorEffect(
+                factorID: id,
+                withAverage: average(with),
+                withoutAverage: average(without),
+                withCount: with.count,
+                withoutCount: without.count
+            )
+        }
     }
 }

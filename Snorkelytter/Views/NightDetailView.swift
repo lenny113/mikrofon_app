@@ -15,9 +15,24 @@ struct NightDetailView: View {
                 LabeledContent("Snorking (ca.)",
                                value: Duration.seconds(session.likelySnoreSeconds)
                                    .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated)))
+                if let listened = session.listenedSeconds {
+                    LabeledContent {
+                        Text(Duration.seconds(listened).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
+                    } label: {
+                        CoverageLabel(session: session)
+                    }
+                }
             } footer: {
-                Text("Snorketiden teller klipp du har svart «Ja» på, og klipp du ikke har vurdert ennå.")
+                VStack(alignment: .leading, spacing: 6) {
+                    if session.endedUnexpectedly {
+                        Text("Appen ble lukket før du trykket Stopp\(session.lastHeartbeat.map { ", rundt kl. \($0.formatted(date: .omitted, time: .shortened))" } ?? ""). Natten mangler etter det.")
+                            .foregroundStyle(.orange)
+                    }
+                    Text("Snorketiden teller klipp du har svart «Ja» på, og klipp du ikke har vurdert ennå.")
+                }
             }
+
+            FactorsSection(session: session)
 
             // Playing audio switches the audio mode, which would stop tonight's
             // recording, so the review is hidden while the app is listening.
