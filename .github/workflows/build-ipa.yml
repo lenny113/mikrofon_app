@@ -15,7 +15,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Installer XcodeGen
         run: brew install xcodegen
@@ -71,7 +71,7 @@ jobs:
           ls -lh Snorkelytter-Helse.ipa
 
       - name: Last opp .ipa
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Snorkelytter-ipa
           path: |
